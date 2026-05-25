@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     provider_temperature: float = 1.0
     provider_top_p: float = 1.0
 
+    # Retry transient provider failures (429 and 5xx). Set max_retries to 0 to disable.
+    provider_max_retries: int = 3
+    provider_retry_base_delay: float = 0.5
+
     # Request optimizations — avoid burning provider quota on Claude Code housekeeping calls
     skip_quota_probes: bool = True
     skip_title_generation: bool = True
