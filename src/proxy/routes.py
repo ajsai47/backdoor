@@ -88,7 +88,7 @@ async def create_message(
     last_user = next((m.content for m in reversed(req.messages) if m.role == "user"), "")
     preview = (last_user if isinstance(last_user, str) else str(last_user))[:80]
     mode = "stream" if req.stream else "complete"
-    provider = settings.provider_model
+    provider = payload["model"]  # resolved model (may be the background tier)
     logger.info("→ %s [%s] tools=%s | %r", provider, mode, len(req.tools or []), preview)
 
     if req.stream:
