@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     provider_top_p: float = 1.0
 
     # Request optimizations — avoid burning provider quota on Claude Code housekeeping calls
+    provider_disable_tool_choice: bool = False
+
     skip_quota_probes: bool = True
     skip_title_generation: bool = True
     skip_suggestion_mode: bool = True

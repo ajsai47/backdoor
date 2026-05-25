@@ -153,6 +153,12 @@ def build_nim_payload(req: MessagesRequest, settings) -> dict[str, Any]:
     if req.stop_sequences:
         payload["stop"] = req.stop_sequences
 
+    # Some providers (DeepSeek V4, Qwen3 thinking mode) reject tool_choice
+    # with 400 errors. Omit it automatically when thinking is active.
+    model_lower = settings.provider_model.lower()
+    if payload.get("tool_choice") and ("thinking" in model_lower or settings.provider_disable_tool_choice):
+        del payload["tool_choice"]
+
     return payload
 
 
