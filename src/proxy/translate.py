@@ -117,6 +117,21 @@ def tools_to_openai(tools: list[Tool] | None) -> list[dict[str, Any]] | None:
     ]
 
 
+def _resolve_model(req_model: str, settings) -> str:
+    """Pick the provider model for this request.
+
+    Claude Code sends a haiku-class model name for its cheap background work
+    (titles, file-path extraction, quota probes) and a larger model for real
+    turns. When provider_model_background is set, route the background tier to
+    it; everything else uses provider_model. Empty background setting means one
+    model for all traffic (the original behavior).
+    """
+    background = getattr(settings, "provider_model_background", "")
+    if background and "haiku" in (req_model or "").lower():
+        return background
+    return settings.provider_model
+
+
 def build_nim_payload(req: MessagesRequest, settings) -> dict[str, Any]:
     """Build the full NIM chat/completions payload from an Anthropic request."""
     oai_messages: list[dict[str, Any]] = []
@@ -128,7 +143,7 @@ def build_nim_payload(req: MessagesRequest, settings) -> dict[str, Any]:
     oai_messages.extend(messages_to_openai(req.messages))
 
     payload: dict[str, Any] = {
-        "model": settings.provider_model,
+        "model": _resolve_model(req.model, settings),
         "messages": oai_messages,
         "max_tokens": min(req.max_tokens, settings.provider_max_tokens),
         "stream": req.stream,

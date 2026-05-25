@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     # Provider — any OpenAI-compatible API (NIM, DeepSeek, Groq, OpenRouter, Ollama, …)
     provider_api_key: str = ""
     provider_model: str = "meta/llama-3.3-70b-instruct"
+    # Optional: route Claude Code's cheap background requests (haiku-class) here.
+    # Empty means use provider_model for all traffic.
+    provider_model_background: str = ""
     provider_base_url: str = "https://integrate.api.nvidia.com/v1"
     provider_max_tokens: int = 32768
     provider_temperature: float = 1.0
