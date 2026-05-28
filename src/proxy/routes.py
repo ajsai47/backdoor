@@ -11,7 +11,7 @@ from .config import Settings, get_settings
 from .models import MessagesRequest, TokenCountRequest, MessagesResponse, TokenCountResponse, Usage
 from .client import ProviderClient, ProviderError
 from .tokens import count_messages
-from .translate import build_nim_payload, nim_response_to_anthropic, stream_openai_to_anthropic
+from .translate import build_nim_payload, nim_response_to_anthropic, stream_openai_to_anthropic, _resolve_model
 from .optimizations import (
     is_quota_probe, is_title_generation, is_suggestion_mode,
     is_prefix_detection, extract_prefix,
@@ -83,12 +83,29 @@ async def create_message(
         return fast
 
     client = get_provider_client()
-    payload = build_nim_payload(req, settings)
     msg_id = f"msg_{uuid.uuid4().hex}"
+
+    # ── Anthropic-native passthrough ────────────────────────────────────────
+    if settings.provider_api_format == "anthropic":
+        resolved_model = _resolve_model(req.model, settings)
+        body = req.model_dump()
+        body["model"] = resolved_model
+        provider = resolved_model
+        mode = "passthrough"
+        last_user = next((m.content for m in reversed(req.messages) if m.role == "user"), "")
+        preview = (last_user if isinstance(last_user, str) else str(last_user))[:80]
+        logger.info("→ %s [%s] tools=%s | %r", provider, mode, len(req.tools or []), preview)
+        return StreamingResponse(
+            _stream_passthrough(client, body, msg_id, provider),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    payload = build_nim_payload(req, settings)
     last_user = next((m.content for m in reversed(req.messages) if m.role == "user"), "")
     preview = (last_user if isinstance(last_user, str) else str(last_user))[:80]
     mode = "stream" if req.stream else "complete"
-    provider = settings.provider_model
+    provider = payload["model"]  # resolved model (may be the background tier)
     logger.info("→ %s [%s] tools=%s | %r", provider, mode, len(req.tools or []), preview)
 
     if req.stream:
@@ -133,6 +150,23 @@ async def _stream(
         logger.info("← %s [stream] done in_tokens=%s", provider, input_tokens)
     except ProviderError as e:
         logger.error("Provider stream error %s: %s", e.status_code, e.message)
+        import json
+        yield f"event: error\ndata: {json.dumps({'type':'error','error':{'type':'api_error','message':e.message}})}\n\n"
+
+
+async def _stream_passthrough(
+    client: ProviderClient,
+    body: dict,
+    msg_id: str,
+    provider: str,
+) -> AsyncIterator[str]:
+    """Relay raw Anthropic SSE stream from provider to Claude Code untouched."""
+    try:
+        async for line in client.stream_anthropic(body):
+            yield line
+        logger.info("← %s [passthrough] done", provider)
+    except ProviderError as e:
+        logger.error("Provider passthrough error %s: %s", e.status_code, e.message)
         import json
         yield f"event: error\ndata: {json.dumps({'type':'error','error':{'type':'api_error','message':e.message}})}\n\n"
 
