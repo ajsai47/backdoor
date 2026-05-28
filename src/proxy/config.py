@@ -11,12 +11,26 @@ class Settings(BaseSettings):
     log_file: str = "proxy.log"
 
     # Provider — any OpenAI-compatible API (NIM, DeepSeek, Groq, OpenRouter, Ollama, …)
+    # Set to "anthropic" to use a provider that speaks Anthropic's native Messages API
+    # (vLLM, OpenCode Go, OpenRouter Anthropic endpoints). Requests/responses pass through
+    # untouched; the translation layer is skipped. Default: "openai".
+    provider_api_format: str = "openai"
     provider_api_key: str = ""
     provider_model: str = "meta/llama-3.3-70b-instruct"
+    # Optional: route Claude Code's cheap background requests (haiku-class) here.
+    # Empty means use provider_model for all traffic.
+    provider_model_background: str = ""
     provider_base_url: str = "https://integrate.api.nvidia.com/v1"
     provider_max_tokens: int = 32768
     provider_temperature: float = 1.0
     provider_top_p: float = 1.0
+
+    # Retry transient provider failures (429 and 5xx). Set max_retries to 0 to disable.
+    provider_max_retries: int = 3
+    provider_retry_base_delay: float = 0.5
+
+    # Request optimizations -- avoid burning provider quota on Claude Code housekeeping calls
+    provider_disable_tool_choice: bool = False
 
     # Request optimizations — avoid burning provider quota on Claude Code housekeeping calls
     skip_quota_probes: bool = True
