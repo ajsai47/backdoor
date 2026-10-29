@@ -94,16 +94,14 @@ def test_custom_models_do_not_inherit_direct_prices(model):
 
 def test_flash_price_is_not_m3_price():
     assert cost.price_for("MiniMax-M3.1-Flash") == 0.60
-    assert cost.price_for("MiniMax-M3") == 2.40
-    assert cost.price_for("MiniMax-M2.7") == 1.20
+    assert cost.price_for("MiniMax-M3") == 1.20
 
 
-def test_m3_report_labels_conservative_standard_estimate(tmp_path, monkeypatch, capsys):
-    log = tmp_path / "proxy.log"
-    log.write_text("2026-10-20 10:00:00,000 INFO proxy.routes: "
-                   "← MiniMax-M3 [complete] stop=end_turn out_tokens=1 in_tokens=10\n")
-    monkeypatch.setattr("sys.argv", ["cost.py", "--log", str(log)])
-    cost.main()
-    output = capsys.readouterr().out
-    assert ">512k standard rate as an upper estimate" in output
-    assert "per-request input tiers are not retained" in output
+def test_m3_costs_each_request_at_its_context_tier():
+    usage = {
+        "usage_records": [
+            {"in_tokens": 512_000, "out_tokens": 100, "cache_read_tokens": 0},
+            {"in_tokens": 512_001, "out_tokens": 100, "cache_read_tokens": 0},
+        ],
+    }
+    assert cost.estimate_cost("MiniMax-M3", usage) == pytest.approx(0.4611606)

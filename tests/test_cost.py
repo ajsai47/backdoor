@@ -14,7 +14,7 @@ def test_parses_complete_and_stream_cache_usage(tmp_path: Path):
     log_path = tmp_path / "proxy.log"
     log_path.write_text(
         "2026-08-12 10:00:00,000 INFO proxy.routes: "
-        "← MiniMax-M2.7 [complete] stop=end_turn out_tokens=300 in_tokens=1200 "
+        "← MiniMax-M3.1-Flash [complete] stop=end_turn out_tokens=300 in_tokens=1200 "
         "cache_read_tokens=800\n"
         "2026-08-12 10:01:00,000 INFO proxy.routes: "
         "← MiniMax-M3 [stream] done in_tokens=1000 cache_read_tokens=200\n"
@@ -22,12 +22,18 @@ def test_parses_complete_and_stream_cache_usage(tmp_path: Path):
 
     models = cost.parse_log(log_path)["models"]
 
-    assert models["MiniMax-M2.7"] == {
+    assert models["MiniMax-M3.1-Flash"] == {
         "complete": 1,
         "stream": 0,
         "out_tokens": 300,
         "in_tokens": 1200,
         "cache_read_tokens": 800,
+        "usage_records": [{
+            "out_tokens": 300,
+            "in_tokens": 1200,
+            "cache_read_tokens": 800,
+            "input_tokens_known": True,
+        }],
     }
     assert models["MiniMax-M3"]["stream"] == 1
     assert models["MiniMax-M3"]["cache_read_tokens"] == 200
@@ -43,13 +49,13 @@ def test_parses_complete_and_stream_cache_usage(tmp_path: Path):
         ),
         (
             "MiniMax-M3",
-            {"in_tokens": 1_000_000, "out_tokens": 1_000_000, "cache_read_tokens": 250_000},
-            2.88,
+            {"in_tokens": 512_000, "out_tokens": 1_000_000, "cache_read_tokens": 128_000},
+            1.32288,
         ),
         (
-            "MiniMax-M2.7",
-            {"in_tokens": 1_000_000, "out_tokens": 1_000_000, "cache_read_tokens": 500_000},
-            1.38,
+            "MiniMax-M3",
+            {"in_tokens": 512_001, "out_tokens": 1_000_000, "cache_read_tokens": 128_000},
+            2.6457606,
         ),
     ],
 )

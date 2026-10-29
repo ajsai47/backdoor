@@ -25,10 +25,10 @@ OUTPUT_PRICING = {
 # Input, output, and cache-read pricing (per 1M tokens)
 TOKEN_PRICING = {
     "MiniMax-M3.1-Flash": {"input": 0.15, "output": 0.60, "cache_read": 0.015},
-    # Aggregate logs cannot select per-request tiers; use the >512k standard upper estimate.
-    "MiniMax-M3":   {"input": 0.60, "output": 2.40, "cache_read": 0.12},
-    "MiniMax-M2.7": {"input": 0.30, "output": 1.20, "cache_read": 0.06},
+    "MiniMax-M3": {"input": 0.30, "output": 1.20, "cache_read": 0.06},
 }
+M3_LONG_CONTEXT_THRESHOLD = 512_000
+M3_LONG_CONTEXT_PRICING = {"input": 0.60, "output": 2.40, "cache_read": 0.12}
 OPUS_PRICE = 75.00   # Claude Opus 4.7 output $/1M — reference
 FALLBACK_PRICE = 1.00
 
@@ -64,6 +64,7 @@ def parse_log(log_path: Path) -> dict:
         "models":   defaultdict(lambda: {
             "complete": 0, "stream": 0,
             "out_tokens": 0, "in_tokens": 0, "cache_read_tokens": 0,
+            "usage_records": [],
         }),
     }
 
@@ -88,6 +89,12 @@ def parse_log(log_path: Path) -> dict:
                     stats["models"][model]["in_tokens"] += int(in_tok)
                 if cache_read_tok:
                     stats["models"][model]["cache_read_tokens"] += int(cache_read_tok)
+                stats["models"][model]["usage_records"].append({
+                    "out_tokens": int(out_tok),
+                    "in_tokens": int(in_tok or 0),
+                    "cache_read_tokens": int(cache_read_tok or 0),
+                    "input_tokens_known": in_tok is not None,
+                })
                 continue
 
             m = RE_STREAM_RESP.match(line)
@@ -101,6 +108,12 @@ def parse_log(log_path: Path) -> dict:
                     stats["models"][model]["in_tokens"] += int(in_tok)
                 if cache_read_tok:
                     stats["models"][model]["cache_read_tokens"] += int(cache_read_tok)
+                stats["models"][model]["usage_records"].append({
+                    "out_tokens": int(out_tok or 0),
+                    "in_tokens": int(in_tok or 0),
+                    "cache_read_tokens": int(cache_read_tok or 0),
+                    "input_tokens_known": in_tok is not None,
+                })
                 continue
 
             # Capture timestamps from any INFO line for date range
@@ -124,9 +137,17 @@ def price_for(model: str) -> float:
 
 
 def estimate_cost(model: str, usage: dict) -> float:
+    usage_records = usage.get("usage_records")
+    if usage_records:
+        return sum(estimate_cost(model, record) for record in usage_records)
     pricing = TOKEN_PRICING.get(model)
     if pricing:
         input_tokens = usage["in_tokens"]
+        if model == "MiniMax-M3" and (
+            input_tokens > M3_LONG_CONTEXT_THRESHOLD
+            or not usage.get("input_tokens_known", True)
+        ):
+            pricing = M3_LONG_CONTEXT_PRICING
         cache_read_tokens = min(usage["cache_read_tokens"], input_tokens)
         uncached_input_tokens = input_tokens - cache_read_tokens
         return (
@@ -223,9 +244,6 @@ def main():
     if actual_cost > 0:
         print(f"    Savings            {G}{B}{multiplier:.0f}x cheaper{R}  than Opus 4.7")
     print()
-    if "MiniMax-M3" in models:
-        print(f"  {D}MiniMax-M3 uses the >512k standard rate as an upper estimate;{R}")
-        print(f"  {D}per-request input tiers are not retained in this report.{R}")
     print(f"  {D}⚠  Older log entries may omit input, output, and cache-read tokens.{R}")
     if not has_in_tokens:
         print(f"  {D}   Costs shown are output-only — true spend is higher.{R}")

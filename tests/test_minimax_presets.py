@@ -54,7 +54,7 @@ def setup(wizard, monkeypatch, tmp_path, provider_name, model):
     ("MiniMax", "api.minimax.io"),
     ("MiniMax (China)", "api.minimaxi.com"),
 ])
-@pytest.mark.parametrize("model", ["", "MiniMax-M3", "MiniMax-M2.7", "custom-model"])
+@pytest.mark.parametrize("model", ["", "MiniMax-M3", "custom-model"])
 @pytest.mark.parametrize("stream", [False, True])
 async def test_setup_to_http(wizard, monkeypatch, tmp_path, provider_name, host, model, stream):
     settings = setup(wizard, monkeypatch, tmp_path, provider_name, model)
@@ -64,7 +64,7 @@ async def test_setup_to_http(wizard, monkeypatch, tmp_path, provider_name, host,
 
 
 @pytest.mark.parametrize("stream", [False, True])
-@pytest.mark.parametrize("model", ["MiniMax-M2.7", "saved-custom-model", "speech-02-hd"])
+@pytest.mark.parametrize("model", ["saved-custom-model", "speech-02-hd"])
 async def test_saved_model_is_not_reset(monkeypatch, tmp_path, stream, model):
     saved = tmp_path / ".env"
     saved.write_text(f"PROVIDER_MODEL={model}\nPROVIDER_BASE_URL=https://api.minimax.io/v1\n")
@@ -143,7 +143,6 @@ async def assert_request(monkeypatch, settings, host, model, stream):
 def test_flash_output_price_does_not_match_m3_prefix():
     cost = load_module("cost")
     assert cost.price_for("MiniMax-M3.1-Flash") == 0.60
-    assert cost.price_for("MiniMax-M3") == 2.40
-    assert cost.price_for("MiniMax-M2.7") == 1.20
+    assert cost.price_for("MiniMax-M3") == 1.20
     assert cost.price_for("custom/MiniMax-M3.1-Flash") == cost.FALLBACK_PRICE
     assert cost.price_for("MiniMax-M3-custom") == cost.FALLBACK_PRICE
