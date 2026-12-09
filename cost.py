@@ -24,6 +24,7 @@ OUTPUT_PRICING = {
 
 # Input, output, and cache-read pricing (per 1M tokens)
 TOKEN_PRICING = {
+    "MiniMax-M4": {"input": 0.80, "output": 3.10, "cache_read": 0.05},
     "MiniMax-M3.1-Flash": {"input": 0.15, "output": 0.60, "cache_read": 0.015},
     "MiniMax-M3": {"input": 0.30, "output": 1.20, "cache_read": 0.06},
 }

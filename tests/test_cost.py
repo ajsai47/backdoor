@@ -43,6 +43,11 @@ def test_parses_complete_and_stream_cache_usage(tmp_path: Path):
     ("model", "usage", "expected"),
     [
         (
+            "MiniMax-M4",
+            {"in_tokens": 1_000_000, "out_tokens": 1_000_000, "cache_read_tokens": 250_000},
+            3.7125,
+        ),
+        (
             "MiniMax-M3.1-Flash",
             {"in_tokens": 1_000_000, "out_tokens": 1_000_000, "cache_read_tokens": 250_000},
             0.71625,
